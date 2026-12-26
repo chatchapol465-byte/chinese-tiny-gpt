@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 # PyTorch is installed separately, so you can pick the GPU or CPU build. See the README.
-dependencies = ["numpy", "pyarrow", "tokenizers>=0.20,<1.0", "matplotlib"]
+dependencies = ["numpy", "pyarrow", "tokenizers>=0.20,<1.0", "matplotlib", "pypinyin"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]

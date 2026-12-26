@@ -18,6 +18,21 @@ Give it the start of a story and it continues it. Here is the trained model, une
 
 The grammar is mostly right and the stories hang together for a few sentences. It still slips: in the last one 小明 turns into 莉莉 halfway, and 我们很可爱 doesn't answer the question. A model this small can't keep track of who is who for long. It can only write stories like the ones it learned from, and it can't hold a conversation.
 
+### You can type in pinyin
+
+You don't need a Chinese keyboard or to read characters. Type pinyin (tones optional) and every sentence comes back with its characters, pinyin with tone marks, and a rough word-by-word English line:
+
+```text
+> you yi tian, xiaoming he mama qu gongyuan
+  You typed: 有一天，小明和妈妈去公园  (yǒu yī tiān， xiǎo míng hé mā mā qù gōng yuán)
+
+  有一天，小明和妈妈去公园散步。
+  yǒu yī tiān， xiǎo míng hé mā mā qù gōng yuán sàn bù。
+  (to have · one · day · small · bright · and · mama · to go · park · to take a walk)
+```
+
+The pinyin is turned into characters by the model itself ([`pinyin.py`](src/tinygpt/pinyin.py)). A beam search only allows tokens whose pinyin matches what you typed, and the model's probabilities choose between characters that sound alike, so `xiaomao` becomes 小猫 and not 小毛. The pinyin line comes from [pypinyin](https://github.com/mozillazg/python-pinyin). The English line comes from the free [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) dictionary (CC BY-SA 4.0). It looks words up one at a time, so it's a study aid, not a real translation: names come out literally (小明 → "small · bright").
+
 ### How it learned
 
 The same prompt, 从前，有一个小女孩, at three points in training:
@@ -40,7 +55,7 @@ The loss measures how surprised the model is by the real next token, so lower is
 | 2. Tokenizer | [`tokenizer.py`](src/tinygpt/tokenizer.py) | Byte-level BPE with 4,096 tokens, learned from 100,000 stories. It cuts after punctuation, never on spaces, because Chinese has none. Common words become single tokens: 从前，有一个小女孩叫莉莉。她喜欢在公园里玩。 is 22 characters but only 8 tokens (从前，/有一个/小女孩/叫/莉莉。/她喜欢/在公园里/玩。). The 490 MB of text becomes 91.7M tokens. |
 | 3. Model | [`model.py`](src/tinygpt/model.py) | A GPT-2-style decoder-only transformer with 6 layers, 6 attention heads, 384-wide embeddings and a 256-token context. That's 12.2M parameters. The code is commented line by line. |
 | 4. Training | [`train.py`](src/tinygpt/train.py) | AdamW with warmup and cosine learning-rate decay, gradient clipping and bfloat16 mixed precision. It runs 6,000 steps of 64 × 256 tokens, about 98M tokens or one pass over the data. |
-| 5. Try it | [`generate.py`](src/tinygpt/generate.py) | Samples one token at a time with temperature and top-k. |
+| 5. Try it | [`generate.py`](src/tinygpt/generate.py), [`pinyin.py`](src/tinygpt/pinyin.py) | Samples one token at a time with temperature and top-k. Accepts pinyin input and shows pinyin and English under each sentence. |
 
 **Training run:** NVIDIA RTX 5050 Laptop GPU (8 GB), 19.8 minutes, best validation loss 2.325.
 
@@ -60,7 +75,8 @@ python -m tinygpt.data        # clean the stories, split train / val      (~1 mi
 python -m tinygpt.tokenizer   # learn the tokenizer, encode the text      (~5 min)
 python -m tinygpt.train       # train                                      (~20 min on an RTX 5050)
 python -m tinygpt.plot        # draw the loss chart
-python -m tinygpt.generate    # type Chinese, watch it continue
+python -m tinygpt.pinyin      # download the English dictionary (4 MB, once)
+python -m tinygpt.generate    # type pinyin or Chinese, watch it continue
 ```
 
 No GPU? Use the [Colab notebook](notebooks/train_on_colab.ipynb) with a free T4, or train a smaller model on the CPU with `python -m tinygpt.train --n-layer 4 --n-embd 256 --n-head 4 --max-iters 2000`.
@@ -69,7 +85,7 @@ Try changing `--temperature` when generating. 0.5 is safe and repetitive, 1.2 is
 
 ## Tests
 
-`pytest -q` runs 18 tests. They check text cleaning, that the tokenizer gives back exactly the text it was given, model shapes, that the model never looks at future tokens, that it can memorise one batch, generation and the learning-rate schedule. They run on every push with GitHub Actions.
+`pytest -q` runs 24 tests. They check text cleaning, that the tokenizer gives back exactly the text it was given, model shapes, that the model never looks at future tokens, that it can memorise one batch, generation, the learning-rate schedule, pinyin conversion and the dictionary lookup. They run on every push with GitHub Actions.
 
 ## What's next
 
@@ -78,4 +94,4 @@ Try changing `--temperature` when generating. 0.5 is safe and repetitive, 1.2 is
 
 ## Licence
 
-Code: MIT. Data: TinyStories-Zh, MIT.
+Code: MIT. Data: TinyStories-Zh, MIT. Dictionary: CC-CEDICT, CC BY-SA 4.0 (downloaded, not included).
