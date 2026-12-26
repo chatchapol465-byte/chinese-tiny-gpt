@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tinygpt"
+version = "0.1.0"
+description = "A tiny GPT-style Chinese language model trained from scratch"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+# PyTorch is installed separately, so you can pick the GPU or CPU build. See the README.
+dependencies = ["numpy", "pyarrow", "tokenizers>=0.20,<1.0", "matplotlib"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
