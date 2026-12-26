@@ -5,14 +5,19 @@ You can type in pinyin, so you don't need a Chinese keyboard. Tones are optional
     xiao3ming2 he mama qu gongyuan     ->  小明和妈妈去公园
 Chinese characters work too.
 
-Every sentence of the story is shown three ways: characters, pinyin with tone
-marks, and a rough word-by-word English line. The English line needs the free
-dictionary, downloaded once with ``python -m tinygpt.pinyin``.
+Every sentence of the story is shown four ways:
+1. Chinese characters
+2. pinyin with tone marks
+3. a word-by-word English line, so you can see what each word means. This needs
+   the free dictionary, downloaded once with ``python -m tinygpt.pinyin``.
+4. a natural English translation, from a free offline model. It needs
+   ``pip install -e ".[translate]"`` once; see translate.py.
 
 Usage:
     python -m tinygpt.generate                               # interactive
     python -m tinygpt.generate --prompt "congqian you yi zhi xiaomao"
     python -m tinygpt.generate --prompt "小明" --samples 3 --temperature 1.0
+    python -m tinygpt.generate --no-translate                # skip the 4th line (faster start)
     python -m tinygpt.generate --chars-only                  # characters only
 
 Settings to play with:
@@ -47,13 +52,21 @@ def continue_text(model, tok, prompt: str, max_new_tokens: int, temperature: flo
     return tok.decode(out[0].tolist())
 
 
-def show_learner(text: str, glossary: Glossary | None) -> None:
-    """Print each sentence as characters, then pinyin, then English."""
-    for sentence in split_sentences(text):
+def show_learner(text: str, glossary: Glossary | None, translate=None) -> None:
+    """Print each sentence as characters, pinyin, word-by-word English and a translation.
+
+    ``translate`` is any function that turns a list of Chinese sentences into
+    a list of English ones (see translate.py), or None to skip that line.
+    """
+    sentences = split_sentences(text)
+    english = translate(sentences) if translate else [None] * len(sentences)
+    for sentence, eng in zip(sentences, english, strict=True):
         print(f"  {sentence}")
         print(f"  {to_pinyin(sentence)}")
         if glossary:
-            print(f"  ({glossary.gloss(sentence)})")
+            print(f"  word by word: {glossary.gloss(sentence)}")
+        if eng:
+            print(f"  English: {eng}")
         print()
 
 
@@ -69,6 +82,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--device", default="auto")
     ap.add_argument("--chars-only", action="store_true", help="print only Chinese characters")
+    ap.add_argument("--no-translate", action="store_true", help="skip the natural English translation")
     args = ap.parse_args()
 
     # Windows consoles default to a code page that can't print Chinese.
@@ -83,7 +97,12 @@ def main() -> None:
     converter = PinyinConverter(model, tok, device)
     glossary = None if args.chars_only else Glossary.load()
     if not args.chars_only and glossary is None:
-        print("(For English meanings, run once: python -m tinygpt.pinyin)")
+        print("(For word-by-word English, run once: python -m tinygpt.pinyin)")
+    translate = None
+    if not (args.chars_only or args.no_translate):
+        from tinygpt.translate import load_translator
+
+        translate = load_translator(device)
 
     def run(prompt: str) -> None:
         if not is_chinese(prompt):
@@ -101,7 +120,7 @@ def main() -> None:
                 print(text)
             else:
                 print()
-                show_learner(text, glossary)
+                show_learner(text, glossary, translate)
 
     if args.prompt is not None:
         run(args.prompt)

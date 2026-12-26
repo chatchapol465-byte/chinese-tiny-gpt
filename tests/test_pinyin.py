@@ -64,3 +64,15 @@ def test_glossary_parse_and_gloss():
     assert g.meaning("只") == "only"  # on its own, pypinyin reads it zhǐ
     assert g.meaning("王") == "king or monarch"
     assert g.meaning("狗") is None
+
+
+def test_show_learner_prints_four_lines_per_sentence(capsys):
+    from tinygpt.generate import show_learner
+
+    g = Glossary.parse(["小貓 小猫 [xiao3 mao1] /kitten/", "跑 跑 [pao3] /to run/"])
+    show_learner("小猫跑。小猫跑！", g, translate=lambda xs: [f"EN{i}" for i in range(len(xs))])
+    out = capsys.readouterr().out
+    assert "  小猫跑。\n  xiǎo māo pǎo。\n  word by word: kitten · to run\n  English: EN0\n" in out
+    assert "English: EN1" in out
+    show_learner("小猫跑。", None, translate=None)  # without a dictionary or translator
+    assert "English" not in capsys.readouterr().out

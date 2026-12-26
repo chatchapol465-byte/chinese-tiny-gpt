@@ -213,7 +213,9 @@ class Glossary:
             return (0 if matches(reading) else 1, -helpful)
 
         reading, senses = min(options, key=rank)  # min keeps file order on ties
-        good = [x for x in senses if not self._UNHELPFUL.match(x)] or senses
+        good = [x for x in senses if not self._UNHELPFUL.match(x)]
+        if not good:  # e.g. 莉 is only "used in 茉莉": better to show nothing
+            return None
         short = re.sub(r"\s*\([^)]*\)", "", good[0]).split(";")[0].strip()
         return short or good[0]
 
